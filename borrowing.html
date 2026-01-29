@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Peminjaman Saya - Perpustakaan Digital</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+      <div class="nav-container">
+        <div class="nav-brand">
+          <span class="brand-name">Perpustakaan Digital</span>
+        </div>
+        <ul class="nav-menu">
+          <li><a href="index.html">Beranda</a></li>
+          <li><a href="books.html">Katalog Buku</a></li>
+          <li><a href="borrowing.html" class="active">Peminjaman Saya</a></li>
+          <li><a href="history.html">Riwayat</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <!-- Page Header -->
+    <section class="page-header">
+      <div class="container">
+        <h1>Peminjaman Saya</h1>
+        <p>Kelola buku yang sedang Anda pinjam</p>
+      </div>
+    </section>
+
+    <!-- Active Borrowings -->
+    <section class="borrowings-section">
+      <div class="container">
+        <div id="activeBorrowingsContainer">
+          <!-- Active borrowings will be loaded here -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Return Modal -->
+    <div id="returnModal" class="modal">
+      <div class="modal-content">
+        <span class="close-modal" onclick="closeReturnModal()">&times;</span>
+        <h2 class="modal-title">Konfirmasi Pengembalian</h2>
+
+        <div id="returnBookPreview">
+          <!-- Book details will be shown here -->
+        </div>
+
+        <p class="modal-text">
+          Apakah Anda yakin ingin mengembalikan buku ini?
+        </p>
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="btn-secondary"
+            onclick="closeReturnModal()"
+          >
+            Batal
+          </button>
+          <button type="button" class="btn-primary" onclick="confirmReturn()">
+            Ya, Kembalikan
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Extend Modal -->
+    <div id="extendModal" class="modal">
+      <div class="modal-content">
+        <span class="close-modal" onclick="closeExtendModal()">&times;</span>
+        <h2 class="modal-title">Perpanjang Peminjaman</h2>
+
+        <div id="extendBookPreview">
+          <!-- Book details will be shown here -->
+        </div>
+
+        <form id="extendForm">
+          <div class="form-group">
+            <label for="extendDuration">Perpanjang Durasi *</label>
+            <select id="extendDuration" required class="form-input">
+              <option value="">Pilih durasi</option>
+              <option value="3">3 Hari</option>
+              <option value="7">7 Hari</option>
+              <option value="14">14 Hari</option>
+            </select>
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="button"
+              class="btn-secondary"
+              onclick="closeExtendModal()"
+            >
+              Batal
+            </button>
+            <button type="submit" class="btn-primary">Perpanjang</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div class="container">
+        <p>&copy; 2026 Perpustakaan Digital. All rights reserved.</p>
+      </div>
+    </footer>
+
+    <script src="js/data.js"></script>
+    <script src="js/utils.js"></script>
+    <script>
+      let selectedBorrowing = null;
+
+      document.addEventListener("DOMContentLoaded", function () {
+        loadActiveBorrowings();
+        setupModalListeners();
+      });
+
+      function setupModalListeners() {
+        document
+          .getElementById("extendForm")
+          .addEventListener("submit", handleExtend);
+      }
+
+      function loadActiveBorrowings() {
+        const container = document.getElementById("activeBorrowingsContainer");
+        const borrowings = getActiveBorrowings();
+
+        if (borrowings.length === 0) {
+          container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">📚</div>
+                        <h3>Tidak Ada Peminjaman Aktif</h3>
+                        <p>Anda belum meminjam buku apapun saat ini.</p>
+                        <a href="books.html" class="btn-primary">Jelajahi Katalog</a>
+                    </div>
+                `;
+          return;
+        }
+
+        container.innerHTML = '<div class="borrowing-list"></div>';
+        const list = container.querySelector(".borrowing-list");
+
+        borrowings.forEach((borrowing) => {
+          const card = createBorrowingCard(borrowing);
+          list.appendChild(card);
+        });
+      }
+
+      function createBorrowingCard(borrowing) {
+        const card = document.createElement("div");
+        card.className = "borrowing-card";
+
+        const dueDate = new Date(borrowing.dueDate);
+        const today = new Date();
+        const daysLeft = Math.ceil((dueDate - today) / (1000 * 60 * 60 * 24));
+        const isOverdue = daysLeft < 0;
+        const statusClass = isOverdue
+          ? "overdue"
+          : daysLeft <= 3
+            ? "warning"
+            : "normal";
+
+        card.innerHTML = `
+                <div class="borrowing-cover">${borrowing.bookCover}</div>
+                <div class="borrowing-details">
+                    <h3 class="borrowing-title">${borrowing.bookTitle}</h3>
+                    <p class="borrowing-author">Oleh ${borrowing.bookAuthor}</p>
+                    <div class="borrowing-info">
+                        <div class="info-item">
+                            <span class="info-label">Peminjam:</span>
+                            <span class="info-value">${borrowing.borrowerName}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Tanggal Pinjam:</span>
+                            <span class="info-value">${formatDate(borrowing.borrowDate)}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Jatuh Tempo:</span>
+                            <span class="info-value ${statusClass}">${formatDate(borrowing.dueDate)}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Status:</span>
+                            <span class="status-badge ${statusClass}">
+                                ${
+                                  isOverdue
+                                    ? "Terlambat " +
+                                      Math.abs(daysLeft) +
+                                      " hari"
+                                    : daysLeft === 0
+                                      ? "Jatuh tempo hari ini"
+                                      : "Tersisa " + daysLeft + " hari"
+                                }
+                            </span>
+                        </div>
+                    </div>
+                    <div class="borrowing-actions">
+                        <button class="btn-secondary-small" onclick="openExtendModal(${borrowing.id})">
+                            Perpanjang
+                        </button>
+                        <button class="btn-primary-small" onclick="openReturnModal(${borrowing.id})">
+                            Kembalikan
+                        </button>
+                    </div>
+                </div>
+            `;
+
+        return card;
+      }
+
+      function openReturnModal(borrowingId) {
+        const borrowings = getActiveBorrowings();
+        selectedBorrowing = borrowings.find((b) => b.id === borrowingId);
+
+        if (!selectedBorrowing) return;
+
+        document.getElementById("returnBookPreview").innerHTML = `
+                <div class="preview-content">
+                    <div class="preview-cover">${selectedBorrowing.bookCover}</div>
+                    <div class="preview-info">
+                        <h3>${selectedBorrowing.bookTitle}</h3>
+                        <p>Penulis: ${selectedBorrowing.bookAuthor}</p>
+                        <p>Peminjam: ${selectedBorrowing.borrowerName}</p>
+                    </div>
+                </div>
+            `;
+
+        document.getElementById("returnModal").style.display = "block";
+      }
+
+      function closeReturnModal() {
+        document.getElementById("returnModal").style.display = "none";
+        selectedBorrowing = null;
+      }
+
+      function confirmReturn() {
+        if (!selectedBorrowing) return;
+
+        returnBook(selectedBorrowing.id);
+        alert("Buku berhasil dikembalikan!");
+        closeReturnModal();
+        loadActiveBorrowings();
+      }
+
+      function openExtendModal(borrowingId) {
+        const borrowings = getActiveBorrowings();
+        selectedBorrowing = borrowings.find((b) => b.id === borrowingId);
+
+        if (!selectedBorrowing) return;
+
+        document.getElementById("extendBookPreview").innerHTML = `
+                <div class="preview-content">
+                    <div class="preview-cover">${selectedBorrowing.bookCover}</div>
+                    <div class="preview-info">
+                        <h3>${selectedBorrowing.bookTitle}</h3>
+                        <p>Jatuh Tempo Saat Ini: ${formatDate(selectedBorrowing.dueDate)}</p>
+                    </div>
+                </div>
+            `;
+
+        document.getElementById("extendModal").style.display = "block";
+      }
+
+      function closeExtendModal() {
+        document.getElementById("extendModal").style.display = "none";
+        document.getElementById("extendForm").reset();
+        selectedBorrowing = null;
+      }
+
+      function handleExtend(e) {
+        e.preventDefault();
+
+        if (!selectedBorrowing) return;
+
+        const additionalDays = parseInt(
+          document.getElementById("extendDuration").value,
+        );
+        extendBorrowing(selectedBorrowing.id, additionalDays);
+
+        alert(`Peminjaman berhasil diperpanjang ${additionalDays} hari!`);
+        closeExtendModal();
+        loadActiveBorrowings();
+      }
+
+      // Close modals when clicking outside
+      window.addEventListener("click", function (e) {
+        if (e.target.classList.contains("modal")) {
+          e.target.style.display = "none";
+        }
+      });
+    </script>
+  </body>
+</html>

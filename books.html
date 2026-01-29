@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Katalog Buku - Perpustakaan Digital</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+      <div class="nav-container">
+        <div class="nav-brand">
+          <span class="brand-name">Perpustakaan Digital</span>
+        </div>
+        <ul class="nav-menu">
+          <li><a href="index.html">Beranda</a></li>
+          <li><a href="books.html" class="active">Katalog Buku</a></li>
+          <li><a href="borrowing.html">Peminjaman Saya</a></li>
+          <li><a href="history.html">Riwayat</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <!-- Page Header -->
+    <section class="page-header">
+      <div class="container">
+        <h1>Katalog Buku</h1>
+        <p>Jelajahi koleksi buku kami dan temukan bacaan favorit Anda</p>
+      </div>
+    </section>
+
+    <!-- Filter Section -->
+    <section class="filter-section">
+      <div class="container">
+        <div class="filter-bar">
+          <div class="search-box">
+            <input
+              type="text"
+              id="searchInput"
+              placeholder="Cari judul atau penulis..."
+              class="search-input"
+            />
+          </div>
+          <div class="filter-group">
+            <label for="categoryFilter">Kategori:</label>
+            <select id="categoryFilter" class="filter-select">
+              <option value="all">Semua Kategori</option>
+              <option value="Fiksi">Fiksi</option>
+              <option value="Non-Fiksi">Non-Fiksi</option>
+              <option value="Sains">Sains</option>
+              <option value="Sejarah">Sejarah</option>
+              <option value="Teknologi">Teknologi</option>
+              <option value="Bisnis">Bisnis</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Books Grid -->
+    <section class="books-section">
+      <div class="container">
+        <div class="books-grid" id="booksGrid">
+          <!-- Books will be loaded here by JavaScript -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Borrow Modal -->
+    <div id="borrowModal" class="modal">
+      <div class="modal-content">
+        <span class="close-modal">&times;</span>
+        <h2 class="modal-title">Pinjam Buku</h2>
+
+        <div class="book-preview" id="bookPreview">
+          <!-- Book details will be shown here -->
+        </div>
+
+        <form id="borrowForm" class="borrow-form">
+          <div class="form-group">
+            <label for="borrowerName">Nama Lengkap *</label>
+            <input type="text" id="borrowerName" required class="form-input" />
+          </div>
+
+          <div class="form-group">
+            <label for="borrowerEmail">Email *</label>
+            <input
+              type="email"
+              id="borrowerEmail"
+              required
+              class="form-input"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="borrowerPhone">Nomor Telepon *</label>
+            <input type="tel" id="borrowerPhone" required class="form-input" />
+          </div>
+
+          <div class="form-group">
+            <label for="borrowDuration">Durasi Peminjaman *</label>
+            <select id="borrowDuration" required class="form-input">
+              <option value="">Pilih durasi</option>
+              <option value="3">3 Hari</option>
+              <option value="7">7 Hari</option>
+              <option value="14">14 Hari</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="borrowNotes">Catatan (Opsional)</label>
+            <textarea id="borrowNotes" rows="3" class="form-input"></textarea>
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="button"
+              class="btn-secondary"
+              onclick="closeBorrowModal()"
+            >
+              Batal
+            </button>
+            <button type="submit" class="btn-primary">
+              Konfirmasi Peminjaman
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div class="container">
+        <p>&copy; 2026 Perpustakaan Digital. All rights reserved.</p>
+      </div>
+    </footer>
+
+    <script src="js/data.js"></script>
+    <script src="js/utils.js"></script>
+    <script>
+      let selectedBook = null;
+
+      document.addEventListener("DOMContentLoaded", function () {
+        displayBooks(books);
+        setupEventListeners();
+      });
+
+      function setupEventListeners() {
+        document
+          .getElementById("searchInput")
+          .addEventListener("input", filterBooks);
+        document
+          .getElementById("categoryFilter")
+          .addEventListener("change", filterBooks);
+        document
+          .querySelector(".close-modal")
+          .addEventListener("click", closeBorrowModal);
+        document
+          .getElementById("borrowForm")
+          .addEventListener("submit", handleBorrowSubmit);
+
+        window.addEventListener("click", function (e) {
+          const modal = document.getElementById("borrowModal");
+          if (e.target === modal) {
+            closeBorrowModal();
+          }
+        });
+      }
+
+      function displayBooks(booksToDisplay) {
+        const grid = document.getElementById("booksGrid");
+        grid.innerHTML = "";
+
+        if (booksToDisplay.length === 0) {
+          grid.innerHTML =
+            '<p class="no-results">Tidak ada buku yang ditemukan.</p>';
+          return;
+        }
+
+        booksToDisplay.forEach((book) => {
+          const bookCard = createBookCard(book);
+          grid.appendChild(bookCard);
+        });
+      }
+
+      function createBookCard(book) {
+        const card = document.createElement("div");
+        card.className = "book-card";
+
+        const isAvailable = checkBookAvailability(book.id);
+        const availabilityClass = isAvailable ? "available" : "unavailable";
+        const availabilityText = isAvailable ? "Tersedia" : "Sedang Dipinjam";
+
+        card.innerHTML = `
+                <div class="book-cover">${book.cover}</div>
+                <div class="book-info">
+                    <h3 class="book-title">${book.title}</h3>
+                    <p class="book-author">Oleh ${book.author}</p>
+                    <p class="book-category">${book.category}</p>
+                    <span class="availability-badge ${availabilityClass}">${availabilityText}</span>
+                    <button class="btn-borrow" onclick="openBorrowModal(${book.id})" ${!isAvailable ? "disabled" : ""}>
+                        ${isAvailable ? "Pinjam Buku" : "Tidak Tersedia"}
+                    </button>
+                </div>
+            `;
+
+        return card;
+      }
+
+      function filterBooks() {
+        const searchTerm = document
+          .getElementById("searchInput")
+          .value.toLowerCase();
+        const category = document.getElementById("categoryFilter").value;
+
+        let filtered = books;
+
+        if (searchTerm) {
+          filtered = filtered.filter(
+            (book) =>
+              book.title.toLowerCase().includes(searchTerm) ||
+              book.author.toLowerCase().includes(searchTerm),
+          );
+        }
+
+        if (category !== "all") {
+          filtered = filtered.filter((book) => book.category === category);
+        }
+
+        displayBooks(filtered);
+      }
+
+      function openBorrowModal(bookId) {
+        selectedBook = books.find((b) => b.id === bookId);
+        if (!selectedBook) return;
+
+        document.getElementById("bookPreview").innerHTML = `
+                <div class="preview-content">
+                    <div class="preview-cover">${selectedBook.cover}</div>
+                    <div class="preview-info">
+                        <h3>${selectedBook.title}</h3>
+                        <p>Penulis: ${selectedBook.author}</p>
+                        <p>Kategori: ${selectedBook.category}</p>
+                    </div>
+                </div>
+            `;
+
+        document.getElementById("borrowModal").style.display = "block";
+      }
+
+      function closeBorrowModal() {
+        document.getElementById("borrowModal").style.display = "none";
+        document.getElementById("borrowForm").reset();
+        selectedBook = null;
+      }
+
+      function handleBorrowSubmit(e) {
+        e.preventDefault();
+
+        if (!selectedBook) return;
+
+        const borrowing = {
+          id: Date.now(),
+          bookId: selectedBook.bookId,
+          bookTitle: selectedBook.title,
+          bookAuthor: selectedBook.author,
+          bookCover: selectedBook.cover,
+          borrowerName: document.getElementById("borrowerName").value,
+          borrowerEmail: document.getElementById("borrowerEmail").value,
+          borrowerPhone: document.getElementById("borrowerPhone").value,
+          duration: parseInt(document.getElementById("borrowDuration").value),
+          notes: document.getElementById("borrowNotes").value,
+          borrowDate: new Date().toISOString(),
+          dueDate: calculateDueDate(
+            parseInt(document.getElementById("borrowDuration").value),
+          ),
+          status: "active",
+        };
+
+        saveBorrowing(borrowing);
+
+        alert(
+          `Buku "${selectedBook.title}" berhasil dipinjam!\nHarap kembalikan sebelum: ${formatDate(borrowing.dueDate)}`,
+        );
+
+        closeBorrowModal();
+        displayBooks(books);
+      }
+    </script>
+  </body>
+</html>

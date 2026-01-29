@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Riwayat Peminjaman - Perpustakaan Digital</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+      <div class="nav-container">
+        <div class="nav-brand">
+          <span class="brand-name">Perpustakaan Digital</span>
+        </div>
+        <ul class="nav-menu">
+          <li><a href="index.html">Beranda</a></li>
+          <li><a href="books.html">Katalog Buku</a></li>
+          <li><a href="borrowing.html">Peminjaman Saya</a></li>
+          <li><a href="history.html" class="active">Riwayat</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <!-- Page Header -->
+    <section class="page-header">
+      <div class="container">
+        <h1>Riwayat Peminjaman</h1>
+        <p>Lihat semua riwayat peminjaman buku Anda</p>
+      </div>
+    </section>
+
+    <!-- Filter Section -->
+    <section class="filter-section">
+      <div class="container">
+        <div class="filter-bar">
+          <div class="filter-group">
+            <label for="statusFilter">Status:</label>
+            <select
+              id="statusFilter"
+              class="filter-select"
+              onchange="filterHistory()"
+            >
+              <option value="all">Semua</option>
+              <option value="returned">Dikembalikan</option>
+              <option value="active">Masih Dipinjam</option>
+            </select>
+          </div>
+          <button class="btn-danger-small" onclick="clearHistory()">
+            Hapus Riwayat
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- History List -->
+    <section class="history-section">
+      <div class="container">
+        <div id="historyContainer">
+          <!-- History items will be loaded here -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div class="container">
+        <p>&copy; 2026 Perpustakaan Digital. All rights reserved.</p>
+      </div>
+    </footer>
+
+    <script src="js/data.js"></script>
+    <script src="js/utils.js"></script>
+    <script>
+      let allHistory = [];
+
+      document.addEventListener("DOMContentLoaded", function () {
+        loadHistory();
+      });
+
+      function loadHistory() {
+        allHistory = getAllBorrowings();
+        displayHistory(allHistory);
+      }
+
+      function displayHistory(historyData) {
+        const container = document.getElementById("historyContainer");
+
+        if (historyData.length === 0) {
+          container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">📋</div>
+                        <h3>Tidak Ada Riwayat</h3>
+                        <p>Anda belum pernah meminjam buku.</p>
+                        <a href="books.html" class="btn-primary">Mulai Pinjam Buku</a>
+                    </div>
+                `;
+          return;
+        }
+
+        // Sort by date (newest first)
+        const sorted = [...historyData].sort(
+          (a, b) => new Date(b.borrowDate) - new Date(a.borrowDate),
+        );
+
+        container.innerHTML = '<div class="history-list"></div>';
+        const list = container.querySelector(".history-list");
+
+        sorted.forEach((item) => {
+          const card = createHistoryCard(item);
+          list.appendChild(card);
+        });
+      }
+
+      function createHistoryCard(item) {
+        const card = document.createElement("div");
+        card.className = "history-card";
+
+        const isReturned = item.status === "returned";
+        const statusClass = isReturned ? "returned" : "active";
+        const statusText = isReturned ? "Dikembalikan" : "Masih Dipinjam";
+
+        const returnInfo = item.returnDate
+          ? `
+                <div class="info-item">
+                    <span class="info-label">Tanggal Kembali:</span>
+                    <span class="info-value">${formatDate(item.returnDate)}</span>
+                </div>
+            `
+          : "";
+
+        card.innerHTML = `
+                <div class="history-header">
+                    <span class="history-status ${statusClass}">${statusText}</span>
+                    <span class="history-date">${formatDate(item.borrowDate)}</span>
+                </div>
+                <div class="history-body">
+                    <div class="history-cover">${item.bookCover}</div>
+                    <div class="history-details">
+                        <h3 class="history-title">${item.bookTitle}</h3>
+                        <p class="history-author">Oleh ${item.bookAuthor}</p>
+                        <div class="history-info">
+                            <div class="info-item">
+                                <span class="info-label">Peminjam:</span>
+                                <span class="info-value">${item.borrowerName}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Email:</span>
+                                <span class="info-value">${item.borrowerEmail}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Durasi:</span>
+                                <span class="info-value">${item.duration} hari</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Jatuh Tempo:</span>
+                                <span class="info-value">${formatDate(item.dueDate)}</span>
+                            </div>
+                            ${returnInfo}
+                            ${
+                              item.notes
+                                ? `
+                                <div class="info-item full-width">
+                                    <span class="info-label">Catatan:</span>
+                                    <span class="info-value">${item.notes}</span>
+                                </div>
+                            `
+                                : ""
+                            }
+                        </div>
+                    </div>
+                </div>
+            `;
+
+        return card;
+      }
+
+      function filterHistory() {
+        const status = document.getElementById("statusFilter").value;
+
+        let filtered = allHistory;
+
+        if (status !== "all") {
+          filtered = allHistory.filter((item) => item.status === status);
+        }
+
+        displayHistory(filtered);
+      }
+
+      function clearHistory() {
+        if (
+          confirm(
+            "Apakah Anda yakin ingin menghapus semua riwayat peminjaman? Tindakan ini tidak dapat dibatalkan.",
+          )
+        ) {
+          localStorage.removeItem("borrowings");
+          alert("Riwayat berhasil dihapus!");
+          loadHistory();
+        }
+      }
+    </script>
+  </body>
+</html>
